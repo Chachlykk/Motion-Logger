@@ -1,0 +1,7 @@
+SUBSYSTEM=="iio", ATTR{name}=="adxl345", SYMLINK+="motion/adxl345", GROUP="motion_logger", MODE="0640"
+SUBSYSTEM=="iio", ATTR{name}=="mpu6050", SYMLINK+="motion/mpu6050", GROUP="motion_logger", MODE="0640" 
+SUBSYSTEM=="iio", ATTR{name}=="bmp180", SYMLINK+="motion/bmp180", GROUP="motion_logger", MODE="0640" 
+SUBSYSTEM=="iio", ATTR{name}=="hmc5843", SYMLINK+="motion/hmc5843", GROUP="motion_logger", MODE="0640"
+ACTION=="add", SUBSYSTEM=="iio", KERNEL=="iio:device*", RUN+="/usr/bin/fix-iio-perms.sh %p"
+SUBSYSTEM=="tty", KERNEL=="ttyS0", GROUP="motion_logger", MODE="0660"
+

@@ -1,0 +1,88 @@
+--- a/drivers/iio/accel/adxl345_core.c
++++ b/drivers/iio/accel/adxl345_core.c
+@@ -203,13 +203,17 @@
+ 	u32 tap_latent_us;
+ 	u32 tap_window_us;
+ 
++	s64 irq_ts;
++	IIO_DECLARE_BUFFER_WITH_TS(__le16, scan, ADXL345_DIRS);
++
+ 	__le16 fifo_buf[ADXL345_DIRS * ADXL345_FIFO_SIZE + 1] __aligned(IIO_DMA_MINALIGN);
++	
+ };
+ 
+ static const struct iio_event_spec adxl345_events[] = {
+ 	{
+ 		/* activity */
+-		.type = IIO_EV_TYPE_MAG,
++	 	.type = IIO_EV_TYPE_MAG,
+ 		.dir = IIO_EV_DIR_RISING,
+ 		.mask_shared_by_type =
+ 			BIT(IIO_EV_INFO_ENABLE) |
+@@ -292,6 +296,7 @@
+ 	ADXL345_CHANNEL(0, chan_x, X),
+ 	ADXL345_CHANNEL(1, chan_y, Y),
+ 	ADXL345_CHANNEL(2, chan_z, Z),
++	IIO_CHAN_SOFT_TIMESTAMP(3),
+ 	{
+ 		.type = IIO_ACCEL,
+ 		.modified = 1,
+@@ -1646,9 +1651,12 @@
+ 	if (ret)
+ 		return ret;
+ 
+-	for (i = 0; i < ADXL345_DIRS * samples; i += ADXL345_DIRS)
+-		iio_push_to_buffers(indio_dev, &st->fifo_buf[i]);
++	for (i = 0; i < ADXL345_DIRS * samples; i += ADXL345_DIRS) {
++	  memcpy(st->scan, &st->fifo_buf[i], ADXL345_DIRS * sizeof(__le16));
+ 
++	  iio_push_to_buffers_with_ts(indio_dev, st->scan, sizeof(st->scan),
++				    st->irq_ts);
++        }
+ 	return 0;
+ }
+ 
+@@ -1716,7 +1724,7 @@
+ 			/* AC coupled */
+ 			ret = iio_push_event(indio_dev,
+ 					     IIO_MOD_EVENT_CODE(IIO_ACCEL, 0,
+-								IIO_MOD_X_AND_Y_AND_Z,
++			     			IIO_MOD_X_AND_Y_AND_Z,
+ 								IIO_EV_TYPE_MAG_ADAPTIVE,
+ 								IIO_EV_DIR_FALLING),
+ 					     ts);
+@@ -1758,6 +1766,17 @@
+ 	return ret;
+ }
+ 
++
++
++static irqreturn_t adxl345_irq_top(int irq, void *p)
++{
++    struct iio_dev *indio_dev = p;
++    struct adxl345_state *st = iio_priv(indio_dev);
++
++    st->irq_ts = iio_get_time_ns(indio_dev);
++    return IRQ_WAKE_THREAD;
++}
++
+ /**
+  * adxl345_irq_handler() - Handle irqs of the ADXL345.
+  * @irq: The irq being handled.
+@@ -1765,6 +1784,7 @@
+  *
+  * Return: The interrupt was handled.
+  */
++
+ static irqreturn_t adxl345_irq_handler(int irq, void *p)
+ {
+ 	struct iio_dev *indio_dev = p;
+@@ -1999,7 +2019,7 @@
+ 		if (ret)
+ 			return ret;
+ 
+-		ret = devm_request_threaded_irq(dev, irq, NULL,
++		ret = devm_request_threaded_irq(dev, irq, adxl345_irq_top,
+ 						&adxl345_irq_handler,
+ 						IRQF_SHARED | IRQF_ONESHOT,
+ 						indio_dev->name, indio_dev);

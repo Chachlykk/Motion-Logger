@@ -1,0 +1,1 @@
+motion_logger -1 motion_logger -1 ! - /bin/false - - Motion Logger service account

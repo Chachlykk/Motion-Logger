@@ -1,0 +1,17 @@
+--- a/drivers/iio/accel/adxl345_core.c
++++ b/drivers/iio/accel/adxl345_core.c
+@@ -310,12 +310,8 @@
+ bool adxl345_is_volatile_reg(struct device *dev, unsigned int reg)
+ {
+ 	switch (reg) {
+-	case ADXL345_REG_DATA_AXIS(0):
+-	case ADXL345_REG_DATA_AXIS(1):
+-	case ADXL345_REG_DATA_AXIS(2):
+-	case ADXL345_REG_DATA_AXIS(3):
+-	case ADXL345_REG_DATA_AXIS(4):
+-	case ADXL345_REG_DATA_AXIS(5):
++	/* all six data registers 0x32..0x37 (low AND high bytes) */
++	case ADXL345_REG_XYZ_BASE ... ADXL345_REG_XYZ_BASE + 5:
+ 	case ADXL345_REG_ACT_TAP_STATUS:
+ 	case ADXL345_REG_FIFO_STATUS:
+ 	case ADXL345_REG_INT_SOURCE:

@@ -1,0 +1,210 @@
+#include "ti/k3-am67a-beagley-ai.dts"
+#include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/gpio/gpio.h>
+
+/ {
+    model = "Motion Logger";
+    compatible = "beagle,am67a-motionlogger", "ti,am67a";
+ 
+    aliases {
+        serial0 = &main_uart1;
+    };
+
+    wlan_en: regulator-7 {
+		  compatible = "regulator-fixed";
+		  regulator-name = "wlan_en";
+	   	regulator-min-microvolt = <1800000>;
+		  regulator-max-microvolt = <1800000>;
+		  enable-active-high;
+		  /* regulator-always-on; */
+		  regulator-off-in-suspend;
+		  vin-supply = <&vdd_3v3>;
+		  gpios = <&main_gpio0 4 GPIO_ACTIVE_HIGH>;
+		  pinctrl-names = "default";
+		  pinctrl-0 = <&wlan_en_pins_default>;
+	  };   
+};
+
+&vpu {
+    status = "disabled";
+};
+
+&mcu_pmx0 {
+    mcu_i2c0_pins_default: mcu-i2c0-default-pins {
+        pinctrl-single,pins = <
+            J722S_MCU_IOPAD(0x048, PIN_INPUT, 0) /* (B13) MCU_I2C0_SCL, pin 5 */
+            J722S_MCU_IOPAD(0x044, PIN_INPUT, 0) /* (E11) MCU_I2C0_SDA, pin 3 */
+        >;
+    };
+
+    mcu_spi0_pins_default: mcu-spi0-default-pins {
+        pinctrl-single,pins = <
+            J722S_MCU_IOPAD(0x008, PIN_OUTPUT, 0) /* (A9) SPI0_CLK pin 23*/
+            J722S_MCU_IOPAD(0x00c, PIN_OUTPUT, 0) /* (B12) SPI0_D0 (MOSI) pin 19*/
+            J722S_MCU_IOPAD(0x010, PIN_INPUT, 0)  /* (C11) SPI0_D1 (MISO) pin 21*/
+            J722S_MCU_IOPAD(0x000, PIN_OUTPUT, 0) /* (C12) SPI_CS0 (CS0), pin 24*/
+        >;
+    };
+
+    wifi_32k_clk: mcu-clk-out-default-pins {
+		    pinctrl-single,pins = <
+			      J722S_MCU_IOPAD(0x0084, PIN_OUTPUT, 0) /* (F12) WKUP_CLKOUT0 */
+	     	>;
+	  }; 
+};
+
+&main_pmx0 {
+    main_uart1_pins_default: main-uart1-default-pins {
+        pinctrl-single,pins = <
+            J722S_IOPAD(0x1ac, PIN_INPUT, 2)  /* (C27) UART1_RXD pin 10*/
+            J722S_IOPAD(0x1b0, PIN_OUTPUT, 2) /* (F24) UART1_TXD pin 8*/
+        >;
+    };
+
+    main_adxl345_int_pins_default: main-adxl345-int-default-pins {
+        pinctrl-single,pins = <
+            J722S_IOPAD(0x194, PIN_INPUT, 7) /* (A25) GPIO1_7 (INT1-ADXL) pin 36 */
+        >;
+    };
+
+    main_mpu6050_int_pins_default: main-mpu6050-int-default-pins {
+        pinctrl-single,pins = <
+            J722S_IOPAD(0x09c, PIN_INPUT, 7) /* (W26) GPIO0_38 (INT-MPU6050) pin 7 */
+        >;
+    };
+
+    main_hmc5843_int_pins_default: main-hmc5843-int-default-pins{
+      pinctrl-single,pins=<
+        J722S_IOPAD(0x088, PIN_INPUT, 7) /* (N22) GPIO0_33 (INT-bmp180) pin 13 */
+      >;
+    };
+
+    wlan_en_pins_default: wlan-en-pins-default {
+      pinctrl-single,pins = <
+	      J722S_IOPAD(0x010, PIN_OUTPUT, 7) /* (L27) WL_EN GPIO0_4*/
+	    >;
+    };
+
+    main_wlirq_pins_default: main-wlirq-pins-default {
+        pinctrl-single,pins = <
+	    J722S_IOPAD(0x014, PIN_INPUT, 7) /* (L26) WLAN_IRQ  GPIO0_5*/
+        >;
+    };
+
+    main_mmc2_pins_default: main-mmc2-default-pins {
+	    pinctrl-single,pins = <
+	      J722S_IOPAD(0x118, PIN_INPUT, 0) /* MMC2_CLK  */
+	      J722S_IOPAD(0x120, PIN_INPUT, 0) /* MMC2_CMD  */
+	      J722S_IOPAD(0x114, PIN_INPUT, 0) /* MMC2_DAT0 */
+	      J722S_IOPAD(0x110, PIN_INPUT, 0) /* MMC2_DAT1 */
+	      J722S_IOPAD(0x10c, PIN_INPUT, 0) /* MMC2_DAT2 */
+	      J722S_IOPAD(0x108, PIN_INPUT, 0) /* MMC2_DAT3 */
+        J722S_IOPAD(0x011C, PIN_INPUT, 0) /* () MMC2_CLKLB */
+	    >;
+    };
+
+   };
+
+&main_uart1 {
+    status = "okay";
+    pinctrl-names = "default";
+    pinctrl-0 = <&main_uart1_pins_default>;
+};
+
+&mcu_i2c0 {
+    status = "okay";
+    pinctrl-names = "default";
+    pinctrl-0 = <&mcu_i2c0_pins_default>;
+    clock-frequency = <400000>;
+    #address-cells = <1>;
+    #size-cells = <0>;
+
+    imu@68 {
+        compatible = "invensense,mpu6050";
+        reg = <0x68>;
+        pinctrl-names = "default";
+        pinctrl-0 = <&main_mpu6050_int_pins_default>;
+        vdd-supply = <&vdd_3v3>;
+        vddio-supply = <&vdd_3v3>;
+        interrupt-parent = <&main_gpio0>;
+        interrupts = <38 IRQ_TYPE_EDGE_RISING>;
+        mount-matrix = "1",                   /* x0 */
+                       "0",                   /* y0 */
+                       "0",                   /* z0 */
+                       "0",                   /* x1 */
+                       "-1",                  /* y1 */
+                       "0",                   /* z1 */
+                       "0",                   /* x2 */
+                       "0",                   /* y2 */
+                       "-1";                  /* z2 */
+         i2c-gate {
+            #address-cells = <1>;
+            #size-cells = <0>;
+            magnetometer@1e {
+                compatible = "honeywell,hmc5843";
+                reg = <0x1e>;
+                pinctrl-names = "default";
+                pinctrl-0 = <&main_hmc5843_int_pins_default>;
+                interrupt-parent = <&main_gpio0>;
+                interrupts = <33 IRQ_TYPE_EDGE_RISING>;
+
+            };
+        };
+    }; 
+    
+    pressure@77 {
+            compatible = "bosch,bmp180";
+            reg = <0x77>;
+            /* reset-gpios = <&gpio0 26 GPIO_ACTIVE_LOW>; */
+        };
+};
+
+&mcu_spi0 {
+    status = "okay";
+    ti,pindir-d0-out-d1-in;
+    pinctrl-names = "default";
+    pinctrl-0 = <&mcu_spi0_pins_default>;
+    #address-cells = <1>;
+    #size-cells = <0>;
+
+    accelerometer@0 {
+        compatible = "adi,adxl345";
+        reg = <0>;
+        spi-max-frequency = <1000000>;
+        spi-cpol;
+        spi-cpha;
+        pinctrl-names = "default";
+        pinctrl-0 = <&main_adxl345_int_pins_default>;
+        interrupt-parent = <&main_gpio1>;
+        interrupts = <7 IRQ_TYPE_EDGE_RISING>;
+        interrupt-names = "INT1";
+    };
+};
+
+&sdhci2 {
+	vmmc-supply = <&wlan_en>;
+	pinctrl-names = "default";
+	pinctrl-0 = <&main_mmc2_pins_default>, <&wifi_32k_clk>;
+	bus-width = <4>;
+	non-removable;
+	ti,fails-without-test-cd;
+	cap-power-off-card;
+	keep-power-in-suspend;
+	ti,driver-strength-ohm = <50>;
+	assigned-clocks = <&k3_clks 157 174>;
+	assigned-clock-parents = <&k3_clks 157 175>;
+	#address-cells = <1>;
+	#size-cells = <0>;
+	status = "disabled";
+
+	wlcore: wlcore@2 {
+		/* compatible = "ti,cc3301"; */
+		compatible = "ti,cc33xx";
+		reg = <2>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&main_wlirq_pins_default>;
+		interrupt-parent = <&main_gpio0>;
+		interrupts = <5 IRQ_TYPE_EDGE_RISING>;
+	};
+};
+

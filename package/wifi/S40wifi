@@ -1,0 +1,39 @@
+#!/bin/sh
+
+IFACE=wlan0
+CONF=/etc/wpa_supplicant.conf
+PIDFILE=/var/run/wpa_supplicant.pid
+
+case "$1" in
+start)
+    echo "Starting Wi-Fi"
+    modprobe cc33xx
+    modprobe cc33xx_sdio
+
+    # wait for interface
+    i=0
+    while [ ! -d /sys/class/net/$IFACE ] && [ $i -lt 20 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+
+    if [ ! -d /sys/class/net/$IFACE ]; then
+        echo "Wi-Fi: $IFACE did not appear, giving up"
+        exit 1
+    fi
+
+    ip link set $IFACE up || exit 1
+    wpa_supplicant -B -i $IFACE -c $CONF -P $PIDFILE || exit 1
+    udhcpc -b -i $IFACE -p /var/run/udhcpc.$IFACE.pid
+    ;;
+stop)
+    echo "Stopping Wi-Fi"
+    [ -f /var/run/udhcpc.$IFACE.pid ] && kill $(cat /var/run/udhcpc.$IFACE.pid)
+    [ -f $PIDFILE ] && kill $(cat $PIDFILE)
+    ip link set $IFACE down
+    ;;
+*)
+    echo "Usage: $0 {start|stop|restart}"
+    exit 1
+    ;;
+esac

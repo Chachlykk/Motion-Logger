@@ -1,0 +1,9 @@
+config BR2_PACKAGE_WIFI
+  bool "wifi"
+  depends on BR2_USE_MMU
+  select BR2_PACKAGE_IW
+	select BR2_PACKAGE_WPA_SUPPLICANT
+	select BR2_PACKAGE_WPA_SUPPLICANT_CLI
+  select BR2_PACKAGE_DROPBEAR
+  help
+    Wi-Fi driver, firmware, device tree overlay and SSH access.

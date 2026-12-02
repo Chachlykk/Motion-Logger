@@ -1,0 +1,22 @@
+BasedOnStyle: LLVM
+
+Language: C
+
+IndentWidth: 2
+TabWidth: 2
+UseTab: Never
+ColumnLimit: 100
+
+BreakBeforeBraces: Linux
+PointerAlignment: Right
+DerivePointerAlignment: false
+
+SortIncludes: Never
+IndentPPDirectives: None
+
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+
+AlignAfterOpenBracket: Align
+AlignTrailingComments: true

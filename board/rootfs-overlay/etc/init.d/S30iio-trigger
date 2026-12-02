@@ -1,0 +1,93 @@
+#!/bin/sh
+
+SYS=/sys/bus/iio/devices
+CFG=/sys/kernel/config
+DEV=/dev/motion
+TRIG_HMC=50
+TRIG_BMP=10
+log() { echo "motion-init: $*" >&2; }
+
+# get sysfs-path by path /dev/motion
+find_iio() {
+  link="$1"
+  [ -e "$link" ] || return 1
+  node=$(readlink -f "$link") || return 1
+  [ -e "$node" ] || return 1
+  name=${node##*/}
+  case "$name" in
+  iio:device*) ;;
+  *) return 1 ;;
+  esac
+  path="$SYS/$name"
+  [ -d "$path" ] || return 1
+  echo "$path"
+}
+
+# configfs and hrtimer-triggers
+modprobe iio-trig-hrtimer 2>/dev/null
+mountpoint -q "$CFG" || mount -t configfs none "$CFG" ||
+  {
+    log "configfs is not reachable"
+    exit 1
+  }
+[ -d "$CFG/iio/triggers/hrtimer" ] ||
+  {
+    log "kernel has no IIO_HRTIMER_TRIGGER"
+    exit 1
+  }
+
+# wait for sensors
+i=0
+while [ "$i" -lt 30 ]; do
+  BMP=$(find_iio "$DEV/bmp180")
+  HMC=$(find_iio "$DEV/hmc5843")
+  [ -n "$BMP" ] && [ -n "$HMC" ] && break
+  sleep 1
+  i=$((i + 1))
+done
+[ -n "$BMP" ] && [ -n "$HMC" ] || {
+  log "sensors are not found"
+  exit 1
+}
+
+# create trigger and set freq $1 = name, $2 = Hz
+mk_trig() {
+  name=$1
+  hz=$2
+  [ -d "$CFG/iio/triggers/hrtimer/$name" ] ||
+    mkdir "$CFG/iio/triggers/hrtimer/$name" || return 1
+  for t in "$SYS"/trigger*; do
+    [ -f "$t/name" ] || continue
+    if [ "$(cat "$t/name")" = "$name" ]; then
+      echo "$hz" >"$t/sampling_frequency"
+      return
+    fi
+  done
+  return 1
+}
+
+# bind trigger to sensor: $1 = sensor path, $2 = trigger name
+set_trig() {
+  [ -w "$1/trigger/current_trigger" ] ||
+    {
+      log "$1: no trigger support"
+      return 1
+    }
+  echo "$2" >"$1/trigger/current_trigger" ||
+    {
+      log "$1: can\`t choose $2"
+      return 1
+    }
+}
+
+mk_trig trig_hmc "$TRIG_HMC" || {
+  log "not created trig_hmc"
+  exit 1
+}
+mk_trig trig_bmp "$TRIG_BMP" || {
+  log "not created trig_bmp"
+  exit 1
+}
+
+set_trig "$HMC" trig_hmc || exit 1
+set_trig "$BMP" trig_bmp || exit 1

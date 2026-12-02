@@ -1,0 +1,2 @@
+/var/log/motion-logger d 0755 motion_logger motion_logger - - - - -
+/usr/bin/fix-iio-perms.sh f 755 0 0 - - - - -

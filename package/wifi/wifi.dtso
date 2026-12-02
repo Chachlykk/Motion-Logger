@@ -1,0 +1,7 @@
+/dts-v1/;
+/plugin/;
+
+&sdhci2 {
+    status = "okay";
+};
+

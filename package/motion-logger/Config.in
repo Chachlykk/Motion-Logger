@@ -1,0 +1,5 @@
+config BR2_PACKAGE_MOTION_LOGGER
+  bool "motion-logger-app"
+  depends on BR2_TOOLCHAIN_HAS_THREADS
+  help
+    Motion logger daemon (IIO sensors + GPS).
